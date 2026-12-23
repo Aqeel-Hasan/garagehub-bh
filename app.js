@@ -64,7 +64,7 @@ function home() {
         <div><label>Car make</label><select name="make" required>${opts(MAKES, c.make, 'Select make')}</select></div>
         <div><label>Year</label><input name="year" type="number" min="1990" max="2027" placeholder="e.g. 2019" value="${esc(c.year)}"></div>
       </div>
-      <label>Service</label><select name="service">${svcOpts('oil')}</select>
+      <label>Service</label><select name="service">${svcOpts(state.service || 'oil')}</select>
       <label>Your area</label><select name="area">${opts(AREAS, c.area, 'Any area')}</select>
       <button class="btn accent block">Compare garages</button>
     </form>
@@ -510,6 +510,8 @@ function bindDashboard(q) {
 function render() {
   const { parts, q } = parseHash();
   const [page, id] = parts;
+  // The "Garages" menu link keeps the service the driver searched for
+  if (page === 'results') { if (q.service) { state.service = sid(q.service); store.save(state); } else if (state.service) q.service = state.service; }
   let html, bind;
   switch (page) {
     case 'results': html = results(q); bind = () => bindResults(q); break;

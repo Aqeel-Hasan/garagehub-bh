@@ -2,7 +2,7 @@
 // It shows one task at a time and records, in this browser only, how each task went.
 // At the end it opens the feedback form with those results filled in. No names or phone numbers are sent.
 const GUIDE = {
-  formUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScGSo8zoYVcsbrl7kQxcK-A14rWaB9Jupx7EeHP85dQriHFAA/viewform?usp=pp_url&entry.282260791={D}&entry.857404565={R}', // prefilled Google Form link; {R} = task results, {D} = device
+  formUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScGSo8zoYVcsbrl7kQxcK-A14rWaB9Jupx7EeHP85dQriHFAA/viewform?hl=en&usp=pp_url&entry.282260791={D}&entry.857404565={R}', // prefilled Google Form link; {R} = task results, {D} = device
   tasks: [
     ['Search for a brake pad replacement service.', 'On the Home page choose your car make, set Service to "Brake pads (front)" and press "Compare garages".'],
     ['Find the garages that can do the job.', 'Open "Garages" in the menu and scroll down. Each card is one garage with its price, rating and repair time.'],
@@ -37,6 +37,7 @@ const GUIDE = {
       <p><b>Imagine that your car needs new front brake pads.</b> Find a suitable garage, compare the options, ask for quotations and book an appointment.</p>
       <ul>
         <li>We are testing the website, not you. There are no wrong answers.</li>
+        <li>For drivers aged 18 or older. Taking part is your choice, and you can stop at any time.</li>
         <li>The garages are not real and nothing is booked or paid.</li>
         <li>Use a <b>made-up</b> name and phone number.</li>
         <li>Try each task first. If you are stuck, press "Show hint".</li>
