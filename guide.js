@@ -2,7 +2,10 @@
 // It shows one task at a time and records, in this browser only, how each task went.
 // At the end it opens the feedback form with those results filled in. No names or phone numbers are sent.
 const GUIDE = {
-  formUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScGSo8zoYVcsbrl7kQxcK-A14rWaB9Jupx7EeHP85dQriHFAA/viewform?hl=en&usp=pp_url&entry.282260791={D}&entry.857404565={R}', // prefilled Google Form link; {R} = task results, {D} = device
+  formUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScGSo8zoYVcsbrl7kQxcK-A14rWaB9Jupx7EeHP85dQriHFAA/viewform?hl=en&usp=pp_url&entry.282260791={D}', // prefilled Google Form link; {D} = device
+  // One form field per task, in the same order as the tasks below (rows of the grid "Your task results")
+  taskFields: [1017845990, 482229037, 1129388712, 2068442646, 242394102, 2118787865, 426389055, 1671546626, 1194809857],
+  labels: { alone: 'Without help', hint: 'With help', 'not done': 'Not completed' },
   tasks: [
     ['Search for a brake pad replacement service.', 'On the Home page choose your car make, set Service to "Brake pads (front)" and press "Compare garages".'],
     ['Find the garages that can do the job.', 'Open "Garages" in the menu and scroll down. Each card is one garage with its price, rating and repair time.'],
@@ -63,9 +66,10 @@ const GUIDE = {
   }
   function finish() {
     document.body.classList.remove('testing');
-    const results = t.res.map((r, i) => `${i + 1} ${r}`).join(', ');
+    const results = t.res.map((r, i) => `${i + 1}. ${GUIDE.labels[r]}`).join('<br>');
     const device = matchMedia('(max-width: 820px)').matches ? 'Phone or tablet' : 'Laptop or computer';
-    const url = GUIDE.formUrl.replace('{R}', encodeURIComponent(results)).replace('{D}', encodeURIComponent(device));
+    const url = GUIDE.formUrl.replace('{D}', encodeURIComponent(device))
+      + t.res.map((r, i) => `&entry.${GUIDE.taskFields[i]}=${encodeURIComponent(GUIDE.labels[r])}`).join('');
     box.innerHTML = `<div class="guide-cover"><div class="card" role="dialog" aria-modal="true" aria-label="Finished">
       <h2>All tasks finished – one last step</h2>
       <p>Please fill in the short feedback form (about 3 minutes). Honest answers help us most, including what you did not like.</p>
