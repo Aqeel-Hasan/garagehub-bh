@@ -30,6 +30,7 @@ const isClosed = (g, date) => closedDays(g).includes(new Date(date + 'T00:00Z').
 const SLOTS = ['08:00', '09:30', '11:00', '13:00', '15:00', '17:00'];
 // Bahrain time is UTC+3. Times that have already passed today are not offered.
 const freeSlots = (date) => { const now = new Date(Date.now() + 108e5).toISOString(); return SLOTS.filter((s) => date > now.slice(0, 10) || s > now.slice(11, 16)); };
+const typeOf = (x) => (x.type ? ` · ${esc(x.type)}` : ''); // car type, if the driver chose one
 const ref = (p) => `${p}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
 const opts = (list, sel, ph) => (ph ? `<option value="">${ph}</option>` : '') + list.map((v) => {
   const [val, lab] = Array.isArray(v) ? v : [v, v];
@@ -64,6 +65,7 @@ function home() {
         <div><label>Car make</label><select name="make" required>${opts(MAKES, c.make, 'Select make')}</select></div>
         <div><label>Year</label><input name="year" type="number" min="1990" max="2027" placeholder="e.g. 2019" value="${esc(c.year)}"></div>
       </div>
+      <label>Car type (optional)</label><select name="type">${opts(CAR_TYPES, c.type, 'Any type')}</select>
       <label>Service</label><select name="service">${svcOpts(state.service || 'oil')}</select>
       <label>Your area</label><select name="area">${opts(AREAS, c.area, 'Any area')}</select>
       <button class="btn accent block">Compare garages</button>
@@ -87,7 +89,7 @@ function bindHome() {
   document.getElementById('searchForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    state.car = { ...state.car, make: f.make, year: f.year, area: f.area }; store.save(state);
+    state.car = { ...state.car, make: f.make, year: f.year, type: f.type, area: f.area }; store.save(state);
     go(`/results?service=${f.service}&area=${encodeURIComponent(f.area)}`);
   });
   document.querySelectorAll('.service-chip').forEach((el) => el.addEventListener('click', () => go(`/results?service=${el.dataset.svc}`)));
@@ -130,7 +132,7 @@ function results(q) {
     </form>
     <div>
       <div class="toolbar">
-        <div><h2 style="margin:0">${s.icon} ${esc(s.name)}</h2><span class="muted">${list.length} garage${list.length === 1 ? '' : 's'} found${make ? ` · for your ${esc(make)} ${esc(state.car.year || '')}` : ''}</span></div>
+        <div><h2 style="margin:0">${s.icon} ${esc(s.name)}</h2><span class="muted">${list.length} garage${list.length === 1 ? '' : 's'} found${make ? ` · for your ${esc(make)} ${esc(state.car.year || '')}${state.car.type ? ` (${esc(state.car.type)})` : ''}` : ''}</span></div>
         <select id="sort">${opts([['match', 'Sort: recommended (sponsored first)'], ['price', 'Sort: lowest price'], ['rating', 'Sort: highest rating'], ['time', 'Sort: fastest']], f.sort)}</select>
       </div>
       <p class="muted" style="font-size:.85rem;margin-top:0">Sponsored garages are paid placements and are always labelled. Ratings come only from customers. All garages here are demo data.</p>
@@ -212,6 +214,7 @@ function comparePage(q) {
     ${row('Rating', (g) => `<span class="${g.rating === maxR ? 'best' : ''}">${g.rating} ★</span> <span class="muted">(${g.reviews})</span>`)}
     ${row('Repair time', (g) => `<span class="${g.prices[service][1] === minT ? 'best' : ''}">${timeText(g.prices[service][1])}</span>`)}
     ${row('Next available', (g) => `<span class="${g.waitDays === minW ? 'best' : ''}">${waitText(g.waitDays)}</span>`)}
+    ${row('Customer review (demo)', (g) => { const [n, r, t] = g.reviewList[0]; return `<span class="stars">${stars(r)}</span><div>“${esc(t)}”</div><div class="muted">${esc(n)}</div><a href="#/garage/${g.id}?service=${service}">All reviews</a>`; })}
     ${row('Area', (g) => esc(g.area))}
     ${row('Specialises in', (g) => esc(g.specialties.join(', ')))}
     ${row('Warranty', (g) => esc(g.warranty))}
@@ -246,7 +249,8 @@ function garagePage(id, q) {
       <div class="card">
         <h3>Customer reviews</h3>
         <p class="muted">How reviews are verified: only customers with a confirmed GarageHub BH booking can leave a review. Paying for a sponsored listing does not change a garage's rating.</p>
-        ${g.reviewList.map(([n, r, t]) => `<div class="review"><b>${esc(n)}</b> <span class="stars">${stars(r)}</span> <span class="tag ok">Verified booking</span><div>${esc(t)}</div></div>`).join('')}
+        <p class="muted" style="font-size:.85rem;background:#fef3c7;padding:.5rem;border-radius:8px">The reviews and ratings in this prototype are examples written by the project team, not real customer reviews.</p>
+        ${g.reviewList.map(([n, r, t]) => `<div class="review"><b>${esc(n)}</b> <span class="stars">${stars(r)}</span> <span class="tag feat">Demo review</span><div>${esc(t)}</div></div>`).join('')}
       </div>
     </div>
     <div class="card">
@@ -276,6 +280,7 @@ function quotePage(q) {
         <div><label>Car make</label><select name="make" required>${opts(MAKES, c.make, 'Select make')}</select></div>
         <div><label>Model and year</label><input name="model" required placeholder="e.g. Camry 2019" value="${esc(c.model)}"></div>
       </div>
+      <label>Car type (optional)</label><select name="type">${opts(CAR_TYPES, c.type, 'Any type')}</select>
       <label>Describe the problem</label><textarea name="desc" rows="3" required placeholder="e.g. Squeaking noise when braking"></textarea>
       <div class="row">
         <div><label>Your name</label><input name="name" required value="${esc(c.name)}"></div>
@@ -291,7 +296,7 @@ function bindQuote() {
   document.getElementById('quoteForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    state.car = { ...state.car, make: f.make, model: f.model, name: f.name, phone: f.phone };
+    state.car = { ...state.car, make: f.make, model: f.model, type: f.type, name: f.name, phone: f.phone };
     const id = ref('Q');
     // Simulated garage replies (demo): estimated price adjusted slightly per garage
     const quotes = f.ids.split(',').map((gid, i) => {
@@ -331,6 +336,7 @@ function bookPage(id, q) {
           <div><label>Car make</label><select name="make" required>${opts(MAKES, c.make, 'Select make')}</select></div>
           <div><label>Model and year</label><input name="model" required placeholder="e.g. Camry 2019" value="${esc(c.model)}"></div>
         </div>
+        <label>Car type (optional)</label><select name="type">${opts(CAR_TYPES, c.type, 'Any type')}</select>
         <div class="row">
           <div><label>Your name</label><input name="name" required value="${esc(c.name)}"></div>
           <div><label>Mobile number</label><input name="phone" required pattern="[0-9 +]{8,15}" placeholder="3xxx xxxx" value="${esc(c.phone)}"></div>
@@ -369,7 +375,7 @@ function bindBook(id) {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(form));
-    state.car = { ...state.car, make: f.make, model: f.model, name: f.name, phone: f.phone };
+    state.car = { ...state.car, make: f.make, model: f.model, type: f.type, name: f.name, phone: f.phone };
     const btn = form.querySelector('button'); btn.disabled = true; // stop double submission
     const req = f.req ? state.requests.find((r) => r.id === f.req) : null;
     if (req && req.bookedRef) { go(`/confirm/${req.bookedRef}`); return; }
@@ -393,7 +399,7 @@ function confirmPage(id) {
       <div><span>Location</span><span>${esc(g.area)}</span></div>
       <div><span>Service</span><span>${esc(svc(b.service).name)}</span></div>
       <div><span>Date and time</span><span>${esc(date)}, ${esc(b.time)}</span></div>
-      <div><span>Car</span><span>${esc(b.make)} ${esc(b.model)}</span></div>
+      <div><span>Car</span><span>${esc(b.make)} ${esc(b.model)}${typeOf(b)}</span></div>
       <div><span>Estimated price</span><b>${bhd(b.price)}</b></div>
       <div><span>Pick-up</span><span>${b.pickup ? 'Yes' : 'No'}</span></div>
     </div>
@@ -418,7 +424,7 @@ function myPage(q) {
   <h3>Quotations</h3>
   ${reqs.length ? reqs.map((r) => `
     <div class="card">
-      <div class="toolbar"><b>${esc(svc(r.service).name)} – ${esc(r.make)} ${esc(r.model)}</b><span class="muted">Ref ${esc(r.id)} · ${new Date(r.created).toLocaleDateString('en-GB')}</span></div>
+      <div class="toolbar"><b>${esc(svc(r.service).name)} – ${esc(r.make)} ${esc(r.model)}${typeOf(r)}</b><span class="muted">Ref ${esc(r.id)} · ${new Date(r.created).toLocaleDateString('en-GB')}</span></div>
       <p class="muted">"${esc(r.desc)}"</p>
       ${r.bookedRef ? `<p><span class="status booked">Booked with ${esc(gar(r.bookedGid)?.name || '')}</span> · reference <a href="#/confirm/${esc(r.bookedRef)}">${esc(r.bookedRef)}</a></p>` : ''}
       <div class="cmp-wrap"><table class="cmp stack"><tr><th>Garage</th><th>Quoted price (simulated reply)</th><th>Rating</th><th>Repair time</th><th>Next available</th><th></th></tr>
@@ -462,13 +468,13 @@ function dashboard(q) {
   <div class="card">
     <h3>Incoming quote requests</h3>
     ${reqs.length ? `<div class="cmp-wrap"><table class="cmp"><tr><th>Ref</th><th>Customer car</th><th>Service</th><th>Problem</th><th>Preferred date</th><th>Status</th></tr>
-      ${reqs.map((r) => `<tr><td>${esc(r.id)}${newTag(gid, r.id)}</td><td>${esc(r.make)} ${esc(r.model)}</td><td>${esc(svc(r.service).name)}</td><td>${esc(r.desc)}</td><td>${esc(r.date)}</td><td><span class="status quoted">Quote sent: ${bhd(r.quotes.find((x) => x.gid === gid).price)}</span></td></tr>`).join('')}</table></div>`
+      ${reqs.map((r) => `<tr><td>${esc(r.id)}${newTag(gid, r.id)}</td><td>${esc(r.make)} ${esc(r.model)}${typeOf(r)}</td><td>${esc(svc(r.service).name)}</td><td>${esc(r.desc)}</td><td>${esc(r.date)}</td><td><span class="status quoted">Quote sent: ${bhd(r.quotes.find((x) => x.gid === gid).price)}</span></td></tr>`).join('')}</table></div>`
       : '<p class="empty">No quote requests yet. Make a request on the customer side to see it here.</p>'}
   </div>
   <div class="card">
     <h3>Upcoming bookings</h3>
     ${bks.length ? `<div class="cmp-wrap"><table class="cmp"><tr><th>Ref</th><th>Date</th><th>Customer</th><th>Car</th><th>Service</th><th>Price</th><th>Repair status</th></tr>
-      ${bks.map((b) => `<tr><td>${esc(b.id)}${newTag(gid, b.id)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${esc(b.name)}</td><td>${esc(b.make)} ${esc(b.model)}</td><td>${esc(svc(b.service).name)}</td><td>${bhd(b.price)}</td><td><select style="min-width:150px" data-step="${esc(b.id)}" aria-label="Repair status">${REPAIR_STEPS.map((x, i) => `<option value="${i}" ${i === stepOf(b) ? 'selected' : ''}>${x}</option>`).join('')}</select></td></tr>`).join('')}</table></div>
+      ${bks.map((b) => `<tr><td>${esc(b.id)}${newTag(gid, b.id)}</td><td>${esc(b.date)} ${esc(b.time)}</td><td>${esc(b.name)}</td><td>${esc(b.make)} ${esc(b.model)}${typeOf(b)}</td><td>${esc(svc(b.service).name)}</td><td>${bhd(b.price)}</td><td><select style="min-width:150px" data-step="${esc(b.id)}" aria-label="Repair status">${REPAIR_STEPS.map((x, i) => `<option value="${i}" ${i === stepOf(b) ? 'selected' : ''}>${x}</option>`).join('')}</select></td></tr>`).join('')}</table></div>
       <p class="muted">The customer sees the repair status in "My requests".</p>`
       : '<p class="empty">No bookings yet.</p>'}
   </div>
